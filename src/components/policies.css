@@ -1,0 +1,17 @@
+.policyPage {height:100dvh;overflow:auto;background:var(--background);color:var(--text);padding:clamp(14px,4vw,52px);line-height:1.65;overflow-wrap:anywhere}
+.policyPage article {max-width:740px;margin:auto;background:var(--surface-raised);padding:clamp(18px,5vw,52px);border-radius:24px;box-shadow:var(--shadow)}
+.policyPage h1 {font-size:clamp(2rem,6vw,3rem);line-height:1.1;letter-spacing:-.035em;margin:32px 0 12px}
+.policyPage h2 {font-size:1.25rem;margin:28px 0 6px}
+.policyPage address {margin-top:32px;font-style:normal;border-top:1px solid var(--border);padding-top:20px}
+.policyLinks,.agreementActions {display:flex;flex-wrap:wrap;justify-content:center;gap:4px 16px;margin:22px 0 4px}
+.policyLinks a,.agreement a,.policyPage a {color:var(--text);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.policyLinks a {font-size:14px;padding:7px 0}
+.agreement {display:flex;align-items:flex-start;gap:12px;color:var(--text);font-size:15px;line-height:1.55;margin-top:22px}
+.agreement input {flex:none;width:21px;height:21px;accent-color:var(--primary)}
+.agreementActions button {padding:12px}
+.agreementActions button[type=submit] {background:var(--primary);color:var(--on-primary)}
+.accountPanel .accountInput + button[type=button] {width:44px;height:44px;right:6px!important;top:6px!important}
+.accountPanel .accountInput {border-color:var(--text-secondary);padding-right:54px}
+:where(a,button,input,select,textarea,[tabindex]):focus-visible {outline:3px solid currentColor;outline-offset:3px}
+.accountLabel {display:block;margin:18px 0 6px;font-size:15px;font-weight:600;color:var(--text)}
+.accountPanel .accountLabel + :is(input,div) {margin-top:0!important}
