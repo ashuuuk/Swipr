@@ -1,0 +1,461 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email_verified == true && currentSession();
+    }
+
+    function currentSession() {
+      let path = /databases/$(database)/documents/security/$(request.auth.uid);
+      return !exists(path) || request.auth.token.auth_time * 1000 > get(path).data.revokedAt.toMillis();
+    }
+
+    match /security/{uid} {
+      // A revoked client can still observe its own cutoff so it can sign out.
+      allow get: if request.auth != null && request.auth.uid == uid && request.auth.token.email_verified;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['revokedAt'])
+        && request.resource.data.revokedAt == request.time;
+      match /logins/{id} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn() && request.auth.uid == uid
+          && id == string(request.auth.token.auth_time)
+          && request.resource.data.keys().hasOnly(['time','device'])
+          && request.resource.data.time == request.auth.token.auth_time
+          && request.resource.data.device in ['Mobile','Desktop'];
+      }
+    }
+
+    // One server-timed permit per account and action, bound to the exact write.
+    function permit(action, target) {
+      let path = /databases/$(database)/documents/limits/$(request.auth.uid)/actions/$(action);
+      let next = getAfter(path).data;
+      return next.at == request.time && next.target == target
+        && (!exists(path) || get(path).data.at < request.time);
+    }
+    match /limits/{uid}/actions/{action} {
+      allow create, update: if signedIn() && uid == request.auth.uid
+        && action in ['post','apply','chat']
+        && request.resource.data.keys().hasOnly(['at','target'])
+        && request.resource.data.target is path && request.resource.data.at == request.time
+        && (resource == null || request.time >= resource.data.at
+          + duration.value(action == 'post' ? 10000 : (action == 'apply' ? 800 : 300), 'ms'));
+    }
+
+    function ownsResource() {
+      return signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      function ownAccount() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      function validAgreement(data) {
+        return data.termsVersion == '2026-12-25' && data.termsAcceptedAt == request.time;
+      }
+      function profileFields() {
+        return ['uid','fullName','username','chatName','bio','college','interests',
+          'goals','vibe','discoveryScope','prompt','socials','socialsSkipped',
+          'onboardingCompleted','walkthroughCompleted','projectChoices','readThrough',
+          'updatedAt','email'];
+      }
+      function validProfile(data) {
+        // Older builds also send the authenticated address on profile saves.
+        return signedIn() && data.uid == uid
+          && (!('email' in data) || data.email == request.auth.token.get('email','')
+            || (resource != null && data.email == resource.data.get('email','')))
+          && data.get('projectChoices',{}) is map && data.get('readThrough',{}) is map
+          && data.get('chatName','') is string && data.get('chatName','').size() <= 40;
+      }
+      allow get: if ownAccount() && signedIn();
+      allow create: if ownAccount() && request.resource.data.uid == uid && (
+        (request.resource.data.keys().hasOnly(['uid','termsVersion','termsAcceptedAt'])
+          && validAgreement(request.resource.data))
+        || (request.resource.data.keys().hasOnly(profileFields()) && validProfile(request.resource.data))
+      );
+      allow update: if ownAccount() && validProfile(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(profileFields());
+    }
+
+    match /members/{uid} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['fullName','username','bio','interests','linkedin','instagram','github'])
+        && request.resource.data.fullName is string && request.resource.data.username is string
+        && request.resource.data.bio is string && request.resource.data.interests is list
+        && request.resource.data.linkedin is string && request.resource.data.github is string
+        && request.resource.data.instagram is string;
+
+      match /projects/{projectId} {
+        function acceptedPair() {
+          let key = projectId + '_' + uid;
+          let pair = getAfter(/databases/$(database)/documents/requests/$(key)).data;
+          return pair.status == 'accepted' && pair.projectId == projectId && pair.requesterId == uid
+            && (request.auth.uid == uid || request.auth.uid == pair.ownerId);
+        }
+        allow read: if signedIn();
+        function departing() {
+          let key = projectId + '_' + uid;
+          let path = /databases/$(database)/documents/requests/$(key);
+          let pair = get(path).data;
+          return pair.projectId == projectId && pair.requesterId == uid && pair.status == 'accepted'
+            && request.auth.uid in [uid,pair.ownerId] && getAfter(path).data.status == 'departed';
+        }
+        allow delete: if signedIn() && departing();
+        allow create, update: if signedIn() && acceptedPair() && request.resource.data.keys().hasOnly(['joined'])
+          && request.resource.data.joined == true;
+      }
+    }
+
+    match /requests/{id} {
+      function participant(data) {
+        return signedIn() && (data.ownerId == request.auth.uid || data.requesterId == request.auth.uid);
+      }
+      function validRequest(data) {
+        let project = get(/databases/$(database)/documents/projects/$(data.projectId)).data;
+        return data.keys().hasOnly(['projectId','title','ownerId','ownerName','requesterId','requesterName','status','createdAt'])
+          && data.requesterId == request.auth.uid
+          && id == data.projectId + '_' + request.auth.uid
+          && data.ownerId != request.auth.uid && data.ownerId == project.ownerId
+          && data.title == project.title && project.status == 'open'
+          && (!('capacity' in project) || project.filled < project.capacity)
+          && data.requesterName is string && data.requesterName.size() <= 100
+          && data.ownerName == (project.get('ownerName','') == '' ? 'Project owner' : project.ownerName)
+          && data.status == 'pending' && data.createdAt == request.time
+          && permit('apply', /databases/$(database)/documents/requests/$(id));
+      }
+      function allocated(projectId) {
+        let path = /databases/$(database)/documents/projects/$(projectId);
+        let project = get(path).data;
+        return project.ownerId == resource.data.ownerId && project.get('status','open') != 'completed' && (!('capacity' in project) || (
+          getAfter(path).data.filled == project.filled + 1
+          && getAfter(/databases/$(database)/documents/projects/$(projectId)/private/allocation).data.requestId == id
+        ));
+      }
+      function released() {
+        let data = resource.data;
+        let path = /databases/$(database)/documents/projects/$(data.projectId);
+        let project = get(path).data;
+        return project.ownerId == data.ownerId && (!('capacity' in project) ||
+          (getAfter(path).data.filled == project.filled - 1
+          && getAfter(/databases/$(database)/documents/projects/$(data.projectId)/private/allocation).data.requestId == id));
+      }
+      allow update: if participant(resource.data) && resource.data.status == 'accepted'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'departed' && released();
+      allow update: if signedIn() && resource.data.status == 'departed'
+        && resource.data.requesterId == request.auth.uid && validRequest(request.resource.data);
+      function teamMember(projectId) {
+        let key = projectId + '_' + request.auth.uid;
+        let member = get(/databases/$(database)/documents/requests/$(key)).data;
+        return member.status == 'accepted' && member.projectId == projectId
+          && member.requesterId == request.auth.uid
+          && member.ownerId == get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId;
+      }
+      allow read: if participant(resource.data);
+      allow list: if signedIn() && resource.data.status == 'accepted'
+        && teamMember(resource.data.projectId);
+      allow create: if signedIn() && validRequest(request.resource.data);
+      allow update: if ownsResource() && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && (request.resource.data.status == 'rejected'
+          || (request.resource.data.status == 'accepted' && allocated(resource.data.projectId)));
+      allow delete: if signedIn() && resource.data.requesterId == request.auth.uid
+        && resource.data.status == 'pending';
+
+      match /voiceConfig/relay {
+        function accepted() {
+          let thread = get(/databases/$(database)/documents/requests/$(id)).data;
+          return participant(thread) && thread.status == 'accepted';
+        }
+        allow get: if signedIn() && request.auth.token.email_verified == true && accepted()
+          && (resource == null || request.time < resource.data.expiresAt);
+      }
+
+      match /calls/{callId} {
+        function allowed() {
+          let thread = get(/databases/$(database)/documents/requests/$(id)).data;
+          return participant(thread) && thread.status == 'accepted';
+        }
+        function validAudio(sdp) {
+          return sdp is string && sdp.size() > 0 && sdp.size() <= 32768;
+        }
+        allow read: if allowed();
+        allow create: if allowed()
+          && request.resource.data.keys().hasOnly(['caller','offer','status','createdAt'])
+          && request.resource.data.caller == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.status == 'ringing'
+          && validAudio(request.resource.data.offer);
+        allow update: if allowed()
+          && resource.data.caller != request.auth.uid
+          && resource.data.status == 'ringing'
+          && request.time < resource.data.createdAt + duration.value(60,'s')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','answer'])
+          && request.resource.data.status == 'answered'
+          && validAudio(request.resource.data.answer);
+        allow delete: if allowed();
+      }
+
+      match /receipts/{uid} {
+        function inChat() {
+          let thread = get(/databases/$(database)/documents/requests/$(id)).data;
+          return participant(thread) && thread.status == 'accepted'
+            && uid in [thread.ownerId, thread.requesterId];
+        }
+        function validTime(key) {
+          let data = request.resource.data;
+          return !(key in data) || (data[key] is timestamp && data[key] <= request.time
+            && (resource == null || !(key in resource.data) || data[key] >= resource.data[key]));
+        }
+        allow get: if inChat();
+        allow create, update: if inChat() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['read','delivered'])
+          && request.resource.data.keys().hasAny(['read','delivered'])
+          && (resource == null || request.resource.data.keys().hasAll(resource.data.keys()))
+          && validTime('read') && validTime('delivered');
+      }
+
+      match /typing/{uid} {
+        function inChat() {
+          let thread = get(/databases/$(database)/documents/requests/$(id)).data;
+          return participant(thread) && thread.status == 'accepted'
+            && uid in [thread.ownerId, thread.requesterId];
+        }
+        allow get: if inChat();
+        allow create, update: if inChat() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+        allow delete: if inChat() && uid == request.auth.uid;
+      }
+
+      match /messages/{messageId} {
+        function canChat() {
+          let thread = get(/databases/$(database)/documents/requests/$(id)).data;
+          return participant(thread) && thread.status == 'accepted';
+        }
+        function ownText() {
+          return canChat() && resource.data.senderId == request.auth.uid
+            && !('photo' in resource.data) && !('deleted' in resource.data);
+        }
+        allow delete: if ownText()
+          && request.time < resource.data.createdAt + duration.value(60,'s');
+        allow update: if ownText()
+          && request.time >= resource.data.createdAt + duration.value(60,'s')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','deleted'])
+          && request.resource.data.text == '' && request.resource.data.deleted == true;
+        allow read: if canChat();
+        allow create: if canChat()
+          && request.resource.data.keys().hasOnly(['senderId','text','createdAt','photo'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000
+          && (('photo' in request.resource.data)
+            ? (request.resource.data.photo is bytes
+              && request.resource.data.photo.size() > 0
+              && request.resource.data.photo.size() <= 350000)
+            : request.resource.data.text.size() > 0);
+      }
+    }
+
+    match /rooms/{projectId} {
+      function project() {
+        return get(/databases/$(database)/documents/projects/$(projectId)).data;
+      }
+      function invitation() {
+        let key = projectId + '_' + request.auth.uid;
+        return get(/databases/$(database)/documents/requests/$(key)).data;
+      }
+      function canChat() {
+        return signedIn() && (project().ownerId == request.auth.uid ||
+          (invitation().status == 'accepted' && invitation().requesterId == request.auth.uid
+           && invitation().projectId == projectId && invitation().ownerId == project().ownerId));
+      }
+      function memberName() {
+        return project().ownerId == request.auth.uid
+          ? (project().get('ownerName','') == '' ? 'Project owner' : project().ownerName)
+          : invitation().requesterName;
+      }
+      function validName(name) {
+        return name == memberName() || (name is string && name.size()>0 && name.size()<=40
+          && name == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('chatName',''));
+      }
+      match /participants/{uid} {
+        allow read: if canChat();
+        allow create, update: if canChat() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['name','token','at'])
+          && request.resource.data.at == request.time
+          && request.resource.data.token is string && request.resource.data.token.size()==36
+          && (validName(request.resource.data.name) || (resource != null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['at'])));
+        allow delete: if canChat() && uid == request.auth.uid;
+
+        match /signals/{sender} {
+          function currentPeer(id, token) {
+            let peer = get(/databases/$(database)/documents/rooms/$(projectId)/participants/$(id)).data;
+            return peer.token == token && request.time < peer.at + duration.value(65,'s');
+          }
+          allow get, delete: if canChat() && uid == request.auth.uid;
+          allow create, update: if canChat() && sender == request.auth.uid && sender != uid
+            && request.resource.data.keys().hasOnly(['from','to','sdp','at'])
+            && request.resource.data.at == request.time
+            && request.resource.data.sdp is string && request.resource.data.sdp.size() > 0
+            && request.resource.data.sdp.size() <= 32768
+            && currentPeer(sender,request.resource.data.from) && currentPeer(uid,request.resource.data.to);
+        }
+      }
+      match /typing/{uid} {
+        allow read: if canChat();
+        allow create, update: if canChat() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['at','name'])
+          && validName(request.resource.data.name) && request.resource.data.at == request.time;
+        allow delete: if canChat() && uid == request.auth.uid;
+      }
+      match /receipts/{uid} {
+        function validTime(key) {
+          let data = request.resource.data;
+          return !(key in data) || (data[key] is timestamp && data[key] <= request.time
+            && (resource == null || !(key in resource.data) || data[key] >= resource.data[key]));
+        }
+        allow read: if canChat();
+        allow create, update: if canChat() && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['read','delivered'])
+          && request.resource.data.keys().hasAny(['read','delivered'])
+          && (resource == null || request.resource.data.keys().hasAll(resource.data.keys()))
+          && validTime('read') && validTime('delivered');
+      }
+      match /messages/{messageId} {
+        function mentionAt(list,index,owner) {
+          return list.size() <= index || validMention(list[index],owner);
+        }
+        function acceptedMention(id,owner) {
+          let key = projectId + '_' + id;
+          let member = get(/databases/$(database)/documents/requests/$(key)).data;
+          return member.status == 'accepted' && member.requesterId == id
+            && member.projectId == projectId && member.ownerId == owner;
+        }
+        function validMention(tag,owner) {
+          return tag is map && tag.keys().hasOnly(['id','start','end'])
+            && tag.id is string && tag.id.matches('[a-zA-Z0-9_-]{1,128}')
+            && tag.id != request.auth.uid && tag.start is int && tag.end is int
+            && tag.start >= 0 && tag.end > tag.start + 1 && tag.end <= 2000
+            && (tag.id == owner || acceptedMention(tag.id,owner));
+        }
+        function validMentions(list,owner) {
+          return list is list && list.size() <= 5 && mentionAt(list,0,owner) && mentionAt(list,1,owner)
+            && mentionAt(list,2,owner) && mentionAt(list,3,owner) && mentionAt(list,4,owner);
+        }
+        function validReaction() {
+          let reactions = request.resource.data.reactions;
+          let uid = request.auth.uid;
+          return reactions is map
+            && reactions.diff(resource.data.get('reactions',{})).affectedKeys().hasOnly([uid])
+            && (!(uid in reactions) || reactions[uid] in ['❤️','👍','😂','😮','😢','🙏','🔥','🎉']);
+        }
+        allow update: if canChat() && !resource.data.get('deleted',false)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && validReaction();
+        function ownText() {
+          return canChat() && resource.data.senderId == request.auth.uid
+            && !('photo' in resource.data) && !('deleted' in resource.data);
+        }
+        allow delete: if ownText()
+          && request.time < resource.data.createdAt + duration.value(60,'s');
+        allow update: if ownText()
+          && request.time >= resource.data.createdAt + duration.value(60,'s')
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text','deleted'])
+          && request.resource.data.text == '' && request.resource.data.deleted == true;
+        allow read: if canChat();
+        allow create: if canChat()
+          && permit('chat', /databases/$(database)/documents/rooms/$(projectId)/messages/$(messageId))
+          && request.resource.data.keys().hasOnly(['senderId','text','createdAt','photo','senderName','replyTo','mentions'])
+          && (!('mentions' in request.resource.data) || validMentions(request.resource.data.mentions,project().ownerId))
+          && (!('replyTo' in request.resource.data) || (request.resource.data.replyTo is string
+            && request.resource.data.replyTo.matches('[a-zA-Z0-9_-]{1,128}')
+            && get(/databases/$(database)/documents/rooms/$(projectId)/messages/$(request.resource.data.replyTo)).data.get('deleted',false)==false))
+          && validName(request.resource.data.senderName)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 2000
+          && (('photo' in request.resource.data)
+            ? (request.resource.data.photo is bytes
+              && request.resource.data.photo.size() > 0
+              && request.resource.data.photo.size() <= 350000)
+            : request.resource.data.text.size() > 0);
+      }
+    }
+
+    match /projects/{projectId} {
+      function validAllocation() {
+        let id = getAfter(/databases/$(database)/documents/projects/$(projectId)/private/allocation).data.requestId;
+        let path = /databases/$(database)/documents/requests/$(id);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['filled'])
+          && request.resource.data.filled == resource.data.filled + 1
+          && request.resource.data.filled <= resource.data.capacity
+          && get(path).data.projectId == projectId
+          && get(path).data.status == 'pending'
+          && getAfter(path).data.status == 'accepted';
+      }
+      function validRelease() {
+        let id = getAfter(/databases/$(database)/documents/projects/$(projectId)/private/allocation).data.requestId;
+        let path = /databases/$(database)/documents/requests/$(id);
+        let pair = get(path).data;
+        return resource.data.filled > 0 && request.resource.data.filled == resource.data.filled - 1
+          && pair.projectId == projectId && pair.ownerId == resource.data.ownerId
+          && request.auth.uid in [pair.ownerId,pair.requesterId]
+          && pair.status == 'accepted' && getAfter(path).data.status == 'departed';
+      }
+      allow update: if signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['filled'])
+        && validRelease();
+      match /private/allocation {
+        function leaving() {
+          let id = request.resource.data.requestId;
+          let path = /databases/$(database)/documents/requests/$(id);
+          let pair = get(path).data;
+          return pair.requesterId == request.auth.uid && pair.projectId == projectId
+            && pair.status == 'accepted' && getAfter(path).data.status == 'departed';
+        }
+        allow create, update: if signedIn()
+          && (get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid || leaving())
+          && request.resource.data.keys().hasOnly(['requestId'])
+          && request.resource.data.requestId is string;
+      }
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && permit('post', /databases/$(database)/documents/projects/$(projectId))
+        && request.resource.data.keys().hasOnly(['ownerId','ownerName','title','summary','capacity',
+          'description','stage','projectType','tags','rolesNeeded','status','filled','createdAt','updatedAt'])
+        && !exists(/databases/$(database)/documents/projects/$(projectId)/private/allocation)
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.capacity is int && request.resource.data.capacity > 0
+        && request.resource.data.filled == 0
+        && request.resource.data.description is string
+        && request.resource.data.description.size() >= 100
+        && request.resource.data.description.size() <= 6000
+        && request.resource.data.summary is string
+        && request.resource.data.summary.size() >= 20
+        && request.resource.data.summary.size() <= 800
+        && request.resource.data.projectType is string
+        && request.resource.data.projectType.size() > 0
+        && request.resource.data.stage is string
+        && request.resource.data.tags is list
+        && request.resource.data.rolesNeeded is list
+        && request.resource.data.status == 'open';
+      allow update: if ownsResource()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && ((request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','status','updatedAt'])
+          && request.resource.data.title is string && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.get('status','open') in ['open','completed']
+          && request.resource.data.get('updatedAt',request.time) is timestamp)
+          || validAllocation());
+      allow delete: if ownsResource();
+    }
+  }
+}
