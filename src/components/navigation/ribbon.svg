@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 150" preserveAspectRatio="none">
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #wave { animation: swell 9s ease-in-out infinite; }
+      #strand { animation: shimmer 5s ease-in-out infinite alternate; }
+    }
+    @keyframes swell {
+      0%,100% { d:path("M-30 135 C125 -96 241 222 495 28"); }
+      40% { d:path("M-30 42 C120 183 278 -40 495 92"); }
+      73% { d:path("M-30 80 C162 -33 285 194 495 56"); }
+    }
+    @keyframes shimmer {
+      from { d:path("M-30 149 C150 -30 225 196 490 18"); opacity:.4; }
+      to { d:path("M-30 22 C122 155 324 -22 490 121"); opacity:.82; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="silk" x2="1" y2=".2">
+      <stop stop-color="#ff6529"/><stop offset=".26" stop-color="#ffb645"/>
+      <stop offset=".49" stop-color="#38e3df"/><stop offset=".78" stop-color="#2468ff"/>
+      <stop offset="1" stop-color="#94bdff"/>
+    </linearGradient>
+    <path id="wave" d="M-30 135 C125 -96 241 222 495 28"/>
+  </defs>
+  <g stroke="url(#silk)" fill="none">
+    <use href="#wave" stroke-width="39" opacity=".48"/>
+    <use href="#wave" stroke-width="14" transform="translate(0 -9)"/>
+    <use href="#wave" stroke-width="4" transform="translate(0 15)"/>
+    <use href="#wave" stroke-width="2" transform="translate(0 23)"/>
+    <path id="strand" d="M-30 149 C150 -30 225 196 490 18" stroke-width="8" opacity=".76"/>
+  </g>
+  <use href="#wave" transform="translate(0 -5)" fill="none" stroke="#fff" stroke-width="2" opacity=".8"/>
+</svg>
