@@ -1,0 +1,167 @@
+html:root[data-swipr-app],section[data-swipr-chat] {
+  --background:var(--sw-bg);--surface:var(--sw-panel);--surface-raised:var(--sw-panel);
+  --surface-muted:var(--sw-soft);--text:var(--sw-text);--text-secondary:var(--sw-muted);
+  --primary:var(--sw-accent);--primary-hover:var(--sw-accent);--on-primary:var(--sw-on);
+  --accent:var(--sw-accent);--primary-soft:var(--sw-tint);--border:var(--sw-line);
+  --border-strong:var(--sw-muted);--radius:var(--sw-radius);--shadow:var(--sw-panel-shadow);
+}
+.appArt,.chatArt {display:none;pointer-events:none}
+section[data-swipr-chat] {isolation:isolate;position:relative;background:var(--sw-bg);color:var(--sw-text)}
+section[data-swipr-chat] .chatArt {display:block;position:absolute;inset:86px 0 75px;z-index:-1;background:var(--wallpaper) center / cover no-repeat;opacity:min(1,calc(var(--sw-strength) + .16))}
+section[data-swipr-chat] [data-reply-id] {background:var(--sw-button);color:var(--sw-on);border-radius:var(--sw-radius) var(--sw-radius) 5px var(--sw-radius)}
+section[data-swipr-chat] [data-incoming] {background:var(--sw-panel);color:var(--sw-text);border-radius:var(--sw-radius) var(--sw-radius) var(--sw-radius) 5px}
+.settingsSheet {margin:auto;padding:20px;width:min(94vw,540px);max-height:88dvh;overscroll-behavior:contain;background:var(--surface-raised);color:var(--text);border:1px solid var(--border);border-radius:24px;box-shadow:var(--shadow)}
+.settingsSheet::backdrop {background:#100d0b70;backdrop-filter:blur(6px)}
+.settingsSheet header,.paletteTabs {display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.settingsSheet button,.settingsGear {cursor:pointer;font:inherit;border:0;color:var(--text);background:transparent;border-radius:12px}
+.settingsGear,.settingsSheet header button {display:grid;place-items:center;width:40px;height:40px}
+.settingsGear:hover,.settingsSheet header button:hover {background:var(--surface-muted)}
+.paletteTabs {margin-top:8px;background:var(--surface-muted);padding:4px;border-radius:15px}
+.paletteTabs button {flex:1;font-size:14px;padding:10px}
+.paletteTabs button[aria-pressed=true] {background:var(--surface-raised);font-weight:700}
+.paletteGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.paletteGrid button {position:relative;padding:3px 3px 7px;font-size:13px;font-weight:600;background:var(--sw-panel);color:var(--sw-text);border:1px solid var(--border)}
+.paletteGrid button[aria-pressed=true] {outline:2px solid var(--primary)}
+.paletteGrid svg {position:absolute;right:7px;top:7px;padding:2px;border-radius:50%;background:var(--primary);color:var(--on-primary)}
+.tileArt {display:block;height:clamp(52px,10vh,90px);position:relative;border-radius:9px;margin-bottom:6px;background:linear-gradient(135deg,var(--primary-soft),var(--primary))}
+[data-original=light] .tileArt {background:linear-gradient(135deg,#faf6ef 62%,#cf350f 62%)}
+[data-original=dark] .tileArt {background:linear-gradient(135deg,#131110 62%,#ff815e 62%)}
+@media(max-width:380px){.paletteGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+section[data-swipr-chat] [role="log"] > p {
+  align-self:center;
+  max-width:90%;
+  padding:8px 14px;
+  border-radius:16px;
+  background:var(--sw-panel);
+  color:var(--sw-text);
+  text-align:center;
+}
+
+/* Load one full-size scene for the open conversation. The picker uses the small atlas. */
+section[data-swipr-chat="fuji"] {--wallpaper:url("./kit/wallpapers/fuji.webp")}
+section[data-swipr-chat="koi-pond"] {--wallpaper:url("./kit/wallpapers/koi-pond.webp")}
+section[data-swipr-chat="orbit"] {--wallpaper:url("./kit/wallpapers/orbit.webp")}
+section[data-swipr-chat="tea-garden"] {--wallpaper:url("./kit/wallpapers/tea-garden.webp")}
+section[data-swipr-chat="tokyo-rain"] {--wallpaper:url("./kit/wallpapers/tokyo-rain.webp")}
+section[data-swipr-chat="amalfi"] {--wallpaper:url("./kit/wallpapers/amalfi.webp")}
+section[data-swipr-chat="frequency"] {--wallpaper:url("./kit/wallpapers/frequency.webp")}
+section[data-swipr-chat="daydream"] {--wallpaper:url("./kit/wallpapers/daydream.webp")}
+section[data-swipr-chat="aurora"] {--wallpaper:url("./kit/wallpapers/aurora.webp")}
+section[data-swipr-chat="sailing"] {--wallpaper:url("./kit/wallpapers/sailing.webp")}
+
+/* Rotate the two horizon-free compositions to fit tall chat windows. */
+section:is([data-swipr-chat="koi-pond"],[data-swipr-chat="orbit"]) .chatArt {
+  background-image:none;
+  container-type:size;
+  overflow:hidden;
+}
+section:is([data-swipr-chat="koi-pond"],[data-swipr-chat="orbit"]) .chatArt::before {
+  content:"";
+  position:absolute;
+  top:50%;left:50%;
+  width:100%;height:100%;
+  transform:translate(-50%,-50%);
+  background:var(--wallpaper) center / cover no-repeat;
+}
+@container (aspect-ratio < 1/1) {
+  section:is([data-swipr-chat="koi-pond"],[data-swipr-chat="orbit"]) .chatArt::before {
+    width:100cqh;height:100cqw;
+    transform:translate(-50%,-50%) rotate(90deg);
+  }
+}
+
+:root[data-swipr-app="ember"] {--app-scene:url("./kit/backgrounds/ember.webp")}
+:root[data-swipr-app="pearl"] {--app-scene:url("./kit/backgrounds/pearl.webp")}
+:root[data-swipr-app="blue-hour"] {--app-scene:url("./kit/backgrounds/blue-hour.webp")}
+:root[data-swipr-app="matcha"] {--app-scene:url("./kit/backgrounds/matcha.webp")}
+:root[data-swipr-app="merlot"] {--app-scene:url("./kit/backgrounds/merlot.webp")}
+:root[data-swipr-app="sienna"] {--app-scene:url("./kit/backgrounds/sienna.webp")}
+:root[data-swipr-app="graphite"] {--app-scene:url("./kit/backgrounds/graphite.webp")}
+:root[data-swipr-app="wisteria"] {--app-scene:url("./kit/backgrounds/wisteria.webp")}
+:root[data-swipr-app="evergreen"] {--app-scene:url("./kit/backgrounds/evergreen.webp")}
+:root[data-swipr-app="riviera"] {--app-scene:url("./kit/backgrounds/riviera.webp")}
+:root[data-swipr-app] .appArt {
+  display:block;position:fixed;inset:0;z-index:-1;
+  background:var(--app-scene) center / cover no-repeat;
+  mask-image:linear-gradient(180deg,#0003,#0005 45%,#000b 100%);
+}
+@media(min-width:860px){
+  :root[data-swipr-app] .appArt {
+    mask-image:linear-gradient(105deg,#0008,#0003 32%,#0003 68%,#0008),
+      linear-gradient(transparent 38%,#0009);
+  }
+}
+
+:root {
+  --panel-glass:color-mix(in srgb,var(--surface-raised) 72%,transparent);
+  --panel-blur:blur(13px) saturate(125%);
+}
+@media(prefers-reduced-transparency:reduce) {
+  :root {--panel-glass:var(--surface-raised);--panel-blur:none}
+}
+
+.settingsSheet .settingsLogout {
+  display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  margin-top:20px;min-height:46px;border:1px solid var(--border);
+  color:var(--danger);background:var(--surface-muted);font-weight:650;
+}
+.accountScreen, .entryScreen {
+  display:grid;place-items:center;min-height:100dvh;color:var(--text);
+  padding:clamp(14px,4vw,36px);
+  background:
+    linear-gradient(135deg,color-mix(in srgb,var(--background) 52%,transparent),transparent 85%),
+    var(--app-scene,radial-gradient(ellipse at 80% 20%,var(--primary-soft),transparent 58%)) center / cover,
+    radial-gradient(ellipse at 10% 85%,color-mix(in srgb,var(--accent) 23%,transparent),transparent 54%),
+    var(--background);
+}
+.accountPanel {
+  --field-glass:color-mix(in srgb,var(--surface-raised) 46%,transparent);
+  width:min(100%,470px);min-width:0;
+  padding:clamp(20px,5vw,38px);
+  border:1px solid color-mix(in srgb,white 44%,var(--border));
+  border-radius:28px;
+  background:linear-gradient(135deg,#ffffff18,transparent 45%),var(--panel-glass);
+  -webkit-backdrop-filter:blur(22px) saturate(125%);
+  backdrop-filter:blur(22px) saturate(125%);
+  box-shadow:inset 0 1px 1px #ffffff45,0 16px 60px #100c181c;
+}
+.accountInput {
+  width:100%;height:56px;padding:0 18px;border-radius:16px;
+  color:var(--text);font-size:16px;caret-color:var(--primary);
+  background:linear-gradient(120deg,#ffffff18,transparent),var(--field-glass);
+  border:1px solid color-mix(in srgb,var(--border-strong) 68%,transparent);
+  box-shadow:inset 0 1px 1px #ffffff50,0 3px 12px #16101008;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+}
+.accountInput[placeholder$="Password"] {padding-right:52px}
+.accountInput::placeholder {color:var(--text-secondary);opacity:1}
+.accountInput:focus {background-color:var(--panel-glass)}
+@media(prefers-reduced-transparency:reduce){
+  .accountPanel {--field-glass:var(--surface-raised);background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+.accountPanel a[href="/terms"],.accountPanel a[href="/privacy"] {color:var(--primary-hover);font-weight:600;text-underline-offset:2px}
+.settingsSheet .settingsTour {margin-top:18px;background:var(--primary-soft);color:var(--primary-hover);font-weight:650;padding:12px 16px;width:100%}
+
+/* Smaller encodings for compact viewports. Keep the original 4K assets on larger screens. */
+@media (max-width: 859px) and (max-height: 1080px) {
+section[data-swipr-chat="fuji"] {--wallpaper:url("./kit/mobile/fuji.webp")}
+section[data-swipr-chat="koi-pond"] {--wallpaper:url("./kit/mobile/koi-pond.webp")}
+section[data-swipr-chat="orbit"] {--wallpaper:url("./kit/mobile/orbit.webp")}
+section[data-swipr-chat="tea-garden"] {--wallpaper:url("./kit/mobile/tea-garden.webp")}
+section[data-swipr-chat="tokyo-rain"] {--wallpaper:url("./kit/mobile/tokyo-rain.webp")}
+section[data-swipr-chat="amalfi"] {--wallpaper:url("./kit/mobile/amalfi.webp")}
+section[data-swipr-chat="frequency"] {--wallpaper:url("./kit/mobile/frequency.webp")}
+section[data-swipr-chat="daydream"] {--wallpaper:url("./kit/mobile/daydream.webp")}
+section[data-swipr-chat="aurora"] {--wallpaper:url("./kit/mobile/aurora.webp")}
+section[data-swipr-chat="sailing"] {--wallpaper:url("./kit/mobile/sailing.webp")}
+:root[data-swipr-app="ember"] {--app-scene:url("./kit/mobile/ember.webp")}
+:root[data-swipr-app="pearl"] {--app-scene:url("./kit/mobile/pearl.webp")}
+:root[data-swipr-app="blue-hour"] {--app-scene:url("./kit/mobile/blue-hour.webp")}
+:root[data-swipr-app="matcha"] {--app-scene:url("./kit/mobile/matcha.webp")}
+:root[data-swipr-app="merlot"] {--app-scene:url("./kit/mobile/merlot.webp")}
+:root[data-swipr-app="sienna"] {--app-scene:url("./kit/mobile/sienna.webp")}
+:root[data-swipr-app="graphite"] {--app-scene:url("./kit/mobile/graphite.webp")}
+:root[data-swipr-app="wisteria"] {--app-scene:url("./kit/mobile/wisteria.webp")}
+:root[data-swipr-app="evergreen"] {--app-scene:url("./kit/mobile/evergreen.webp")}
+:root[data-swipr-app="riviera"] {--app-scene:url("./kit/mobile/riviera.webp")}
+}
