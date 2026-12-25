@@ -1,39 +1,85 @@
-*{
-margin:0;
-padding:0;
-box-sizing:border-box;
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
 }
 
 html,
 body,
-#root{
-
-width:100%;
-height:100%;
-
-background:#09090B;
-
-font-family:
-Inter,
-system-ui,
-sans-serif;
-
+#root {
+  width: 100%;
+  min-height: 100%;
 }
 
-body{
-
-overflow-x:hidden;
-
+body {
+  background: var(--background);
+  color: var(--text);
+  overflow-x: hidden;
+  overflow-y: auto;
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-button{
-
-font-family:inherit;
-
+img {
+  display: block;
+  max-width: 100%;
 }
 
-input{
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
 
-font-family:inherit;
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 3px;
+}
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.themeToggle {
+  display: inline-flex;
+  background: var(--surface-muted);
+  color: var(--text-secondary);
+  border-radius: 30px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  margin-left: auto;
+}
+.themeToggle svg { box-sizing: content-box; padding: 7px; }
+.themeToggle[aria-pressed=false] svg:first-child,
+.themeToggle[aria-pressed=true] svg:last-child {
+  color: var(--text);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  box-shadow: 0 2px 5px #0002;
+}
+button { transition: filter .18s ease, transform .18s ease; }
+button:active:not(:disabled) { transform: scale(.98); }
+h1, h2, h3 { letter-spacing: -.035em; }
+
+:is(input, textarea, select):focus-visible {
+  box-shadow: 0 0 0 3px var(--primary-soft);
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 1px;
+}
+@media (max-width: 600px) {
+  :is(input, textarea, select) { font-size: 16px !important; }
 }

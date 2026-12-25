@@ -1,21 +1,15 @@
-.card{
+.card {
+  width: 100%;
+  max-width: 420px;
+  padding: 36px 32px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
 
-    width:100%;
-    max-width:420px;
-
-    padding:42px 32px;
-
-    border-radius:32px;
-
-    background:rgba(21,21,24,.72);
-
-    backdrop-filter:blur(28px);
-
-    -webkit-backdrop-filter:blur(28px);
-
-    border:1px solid rgba(255,255,255,.06);
-
-    box-shadow:
-    0 30px 80px rgba(0,0,0,.45);
-
+@media (max-width: 480px) {
+  .card {
+    padding: 28px 22px;
+  }
 }
