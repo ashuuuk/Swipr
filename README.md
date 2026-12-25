@@ -257,13 +257,13 @@ Make sure you have installed:
 ### 1. Clone the Repository
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/ashuuuk/Swipr.git
 ```
 
 ### 2. Navigate to the Project
 
 ```bash
-cd swipr
+cd Swipr
 ```
 
 ### 3. Install Dependencies
@@ -284,44 +284,23 @@ Register a Web App and enable:
 - Email/Password authentication.
 - Google authentication.
 
-Create or update:
+Swipr initializes Authentication, Firestore and App Check in `src/firebase/config.js`. For a fresh checkout, copy the environment template and fill in the Firebase web settings and reCAPTCHA Enterprise site key.
 
-```text
-src/firebase/config.js
+```bash
+cp -n .env.example .env.local
 ```
 
-Example configuration:
+The browser receives all `VITE_` values. Keep backend credentials, including Metered secrets, out of those variables and out of Git. The trusted relay script reads `METERED_DOMAIN` and `METERED_SECRET_KEY` separately.
 
-```javascript
-import { initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+For local development without a production Firebase account, run the emulators in one terminal and the web app in another.
 
-const firebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
-};
-
-const app = initializeApp(firebaseConfig);
-
-export const auth = getAuth(app);
+```bash
+npx firebase emulators:start --only auth,firestore --project demo-swipr
 ```
 
-Create a `.env` file in the project root:
-
-```env
-VITE_FIREBASE_API_KEY=your_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_auth_domain
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
+```bash
+VITE_LOCAL_FIREBASE=true npm run dev
 ```
-
-Make sure `.env` is included in `.gitignore`.
 
 **Important:** Firebase client configuration values are not substitutes for security rules. Protect your database and storage with appropriate Firebase Security Rules.
 
