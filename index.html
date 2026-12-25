@@ -1,10 +1,18 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light" data-chat-choice="inherit">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/src/assets/images/logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>swipr</title>
+    <title>Swipr</title>
+    <script>
+      // Firebase Google sign-in authorizes localhost for local previews.
+      if (location.hostname === "127.0.0.1") {
+        const preview = new URL(location.href);
+        preview.hostname = "localhost";
+        location.replace(preview.href);
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

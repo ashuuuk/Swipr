@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 
-import logo from "../../assets/images/logo.png";
+import Wordmark from "./Wordmark";
 import LightSweep from "./LightSweep";
 
 export default function AnimatedLogo() {
@@ -29,9 +29,7 @@ export default function AnimatedLogo() {
       }}
     >
       {/* LOGO */}
-      <motion.img
-        src={logo}
-        alt="Swipr Logo"
+      <motion.div
         initial={{
           opacity: 0,
           scale: 0.75,
@@ -58,28 +56,30 @@ export default function AnimatedLogo() {
           },
         }}
         style={{
-          width: 92,
+          width: 82,
           zIndex: 5,
           position: "relative",
         }}
-      />
+      >
+        <Wordmark end={187} />
+      </motion.div>
 
       {/* WORD */}
       <div
         style={{
-          width: 150,
+          width: 164.3,
           overflow: "hidden",
           display: "flex",
           alignItems: "center",
-          marginLeft: "-42px",
+          marginLeft: "-32px",
         }}
       >
-        {["w", "i", "p", "r"].map((letter, index) => {
+        {[[187,297], [297,324], [324,401], [401,452]].map(([start, end], index) => {
           const visible = step >= index + 2;
 
           return (
             <motion.span
-              key={letter}
+              key={start}
               initial={{
                 opacity: 0,
                 x: -18,
@@ -92,17 +92,9 @@ export default function AnimatedLogo() {
                 duration: 0.28,
                 ease: "easeOut",
               }}
-              style={{
-                color: "#FFFFFF",
-                fontSize: "74px",
-                fontWeight: 700,
-                lineHeight: 1,
-                letterSpacing: "-3px",
-                fontFamily:
-                  "Inter,-apple-system,BlinkMacSystemFont,'SF Pro Display',sans-serif",
-              }}
+              style={{ width: (end - start) * 82 / 132 }}
             >
-              {letter}
+              <Wordmark start={start} end={end} decorative />
             </motion.span>
           );
         })}

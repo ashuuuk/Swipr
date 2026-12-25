@@ -2,10 +2,11 @@ export default function Welcome() {
   return (
     <div
       style={{
-        background: "#09090B",
-        color: "white",
-        width: "100vw",
-        height: "100vh",
+        background: "var(--background)",
+        color: "var(--text)",
+        width: "100%",
+        minHeight: "100dvh",
+        height: "auto",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
