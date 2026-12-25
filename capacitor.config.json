@@ -1,0 +1,6 @@
+{
+  "appId": "com.swipr35069.app",
+  "appName": "Swipr",
+  "webDir": "dist",
+  "ios": { "contentInset": "never" }
+}
