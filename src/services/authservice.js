@@ -1,34 +1,47 @@
+import { auth, db } from "../firebase/config";
+import { doc, serverTimestamp, setDoc } from "firebase/firestore";
 import {
   createUserWithEmailAndPassword,
   sendEmailVerification,
+  updateProfile,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut,
   GoogleAuthProvider,
+  getAdditionalUserInfo,
   signInWithPopup,
 } from "firebase/auth";
+async function recordAgreement({uid}) {
+  await setDoc(doc(db,"users",uid), {
+    uid, termsVersion:"2026-12-25", termsAcceptedAt:serverTimestamp()
+  }, {merge:true});
+}
 const googleProvider = new GoogleAuthProvider();
-import { auth } from "../firebase/config";
+
 
 
 
 // -----------------------------
 // SIGN UP
 // -----------------------------
-export async function signUp(email, password) {
+export async function signUp(email, password, fullName) {
   const userCredential = await createUserWithEmailAndPassword(
     auth,
     email,
     password
   );
 
+  await recordAgreement(userCredential.user);
+  await updateProfile(userCredential.user, { displayName: fullName });
   await sendEmailVerification(userCredential.user);
 
   return userCredential.user;
 }
 export async function signInWithGoogle() {
   const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
+  const isNew = getAdditionalUserInfo(result)?.isNewUser === true;
+  if (isNew) await recordAgreement(result.user);
+  return {user:result.user,isNew};
 }
 // -----------------------------
 // LOGIN

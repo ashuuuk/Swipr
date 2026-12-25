@@ -1,41 +1,64 @@
+import { PolicyLinks, GoogleAgreement } from "../components/Policies";
+import { isIOSApp } from "../services/iphone";
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { login, resetPassword, signInWithGoogle } from "../services/authservice";
+import { profileSession, sessionRoute } from "../services/session";
+import toast from "react-hot-toast";
+import { useLocation, useNavigate } from "react-router-dom";
 import { FaArrowLeft, FaEye, FaEyeSlash } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 export default function Login() {
   const navigate = useNavigate();
 
+  const { state } = useLocation();
+  const form=useRef(null);
+  const [showExisting,setShowExisting]=useState(Boolean(state?.existingEmail));
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+
+  async function submit(method) {
+    if (busy) return;
+    const fields=form.current.elements;
+    const email=fields.namedItem("email").value.trim();
+    if (method!=="google" && !fields.namedItem("email").reportValidity()) return;
+    setFailure("");
+    setBusy(true);
+    try {
+      if (method === "reset") {
+        await resetPassword(email);
+        toast.success("If an account exists, check your inbox for a reset link.");
+        return;
+      }
+      let isNew = false;
+      if (method === "google") ({ isNew } = await signInWithGoogle());
+      else await login(email, fields.namedItem("password").value);
+      const setup = isNew ? profileSession() : null;
+      navigate(await sessionRoute(setup), { replace: true, state: { profileSession: setup } });
+    } catch (error) {
+      setFailure(["auth/invalid-credential","auth/user-not-found","auth/wrong-password","auth/user-disabled"].includes(error.code)
+        ? "Check your email and password and try again."
+        : error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, x: 25 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.4 }}
-      style={{
-        minHeight: "100vh",
-        background: "#09090B",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 24,
-      }}
-    >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 390,
-        }}
-      >
+    <div className="accountScreen">
+      <div className="accountPanel">
         {/* Back */}
         <button
           onClick={() => navigate("/auth")}
+          aria-label="Go back"
+          type="button"
           style={{
             background: "transparent",
             border: "none",
-            color: "white",
+            color: "var(--text-secondary)",
             fontSize: 22,
             cursor: "pointer",
             marginBottom: 35,
@@ -46,7 +69,7 @@ export default function Login() {
 
         <h1
           style={{
-            color: "white",
+            color: "var(--text)",
             fontSize: 34,
             marginBottom: 8,
           }}
@@ -56,21 +79,35 @@ export default function Login() {
 
         <p
           style={{
-            color: "#8A8A93",
+            color: "var(--text-secondary)",
             marginBottom: 35,
           }}
         >
-          Log in to continue.
+          {showExisting
+            ? <strong role="status">An account already exists with this email. Please log in.</strong>
+            : "Log in to continue."}
         </p>
 
-        {/* Email */}
+        {failure && <p role="alert" style={{ color: "var(--danger)", marginBottom: 16 }}>{failure}</p>}
+        <form ref={form} autoComplete="on" onSubmit={event => { event.preventDefault(); submit("email"); }}>
+        <label className="accountLabel" htmlFor="login-email">Email</label>
         <input
           type="email"
-          placeholder="Email"
-          style={inputStyle}
+          aria-label="Email" placeholder="Email" name="email" id="login-email"
+          autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+          inputMode="email" enterKeyHint="next" required defaultValue={state?.existingEmail || ""}
+          onInput={()=>{setShowExisting(false);setFailure("");}}
+          onKeyDown={event=>{
+            if(event.key==="Enter" && !event.nativeEvent.isComposing && event.currentTarget.validity.valid) {
+              event.preventDefault();
+              form.current.elements.namedItem("password").focus();
+            }
+          }}
+          className="accountInput"
         />
 
         {/* Password */}
+        <label className="accountLabel" htmlFor="login-password">Password</label>
         <div
           style={{
             position: "relative",
@@ -79,11 +116,13 @@ export default function Login() {
         >
           <input
             type={showPassword ? "text" : "password"}
-            placeholder="Password"
-            style={inputStyle}
+            aria-label="Password" placeholder="Password" name="password" id="login-password"
+            autoComplete="current-password" enterKeyHint="go" required onInput={()=>setFailure("")}
+            className="accountInput"
           />
 
           <button
+            type="button" aria-label={showPassword ? "Hide password" : "Show password"}
             onClick={() => setShowPassword(!showPassword)}
             style={{
               position: "absolute",
@@ -92,33 +131,36 @@ export default function Login() {
               background: "transparent",
               border: "none",
               cursor: "pointer",
-              color: "#8A8A93",
+              color: "var(--text-secondary)",
             }}
           >
             {showPassword ? <FaEyeSlash /> : <FaEye />}
           </button>
         </div>
 
-        <div
+        <button type="button" disabled={busy} onClick={() => submit("reset")}
           style={{
+            width: "100%", background: "transparent", border: 0,
             textAlign: "right",
             marginTop: 14,
-            color: "#00E7C1",
+            color: "var(--primary)",
             cursor: "pointer",
             fontSize: 14,
           }}
         >
           Forgot Password?
-        </div>
+        </button>
 
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          style={loginButton}
+          type="submit" disabled={busy} style={loginButton}
         >
-          Log In
+          {busy ? "Please wait…" : "Log In"}
         </motion.button>
+        </form>
 
+        {!isIOSApp && <>
         <div
           style={{
             display: "flex",
@@ -130,7 +172,7 @@ export default function Login() {
 
           <span
             style={{
-              color: "#6C6C75",
+              color: "var(--text-secondary)",
               margin: "0 15px",
             }}
           >
@@ -143,7 +185,7 @@ export default function Login() {
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          style={googleButton}
+          disabled={busy} onClick={()=>document.getElementById("googleAgreement").showModal()} style={googleButton}
         >
           <div
             style={{
@@ -158,9 +200,10 @@ export default function Login() {
           </div>
         </motion.button>
 
+        </>}
         <p
           style={{
-            color: "#8A8A93",
+            color: "var(--text-secondary)",
             textAlign: "center",
             marginTop: 35,
           }}
@@ -173,7 +216,7 @@ export default function Login() {
           style={{
             background: "transparent",
             border: "none",
-            color: "#00E7C1",
+            color: "var(--primary)",
             fontWeight: 600,
             fontSize: 17,
             cursor: "pointer",
@@ -183,32 +226,23 @@ export default function Login() {
         >
           Create Account
         </button>
+      <PolicyLinks/>
+        {!isIOSApp && <GoogleAgreement onContinue={() => submit("google")}/>}
       </div>
-    </motion.div>
+    </div>
   );
 }
 
-const inputStyle = {
-  width: "100%",
-  height: 58,
-  borderRadius: 18,
-  border: "1px solid #2A2A30",
-  background: "#16161B",
-  color: "white",
-  padding: "0 20px",
-  fontSize: 16,
-  outline: "none",
-  boxSizing: "border-box",
-};
+
 
 const loginButton = {
   width: "100%",
   height: 58,
   border: "none",
-  borderRadius: 18,
+  borderRadius: 16,
   marginTop: 30,
-  background: "linear-gradient(135deg,#00E7C1,#00C9A7)",
-  color: "#09090B",
+  background: "var(--primary)",
+  color: "var(--on-primary)",
   fontWeight: 700,
   fontSize: 17,
   cursor: "pointer",
@@ -217,15 +251,15 @@ const loginButton = {
 const googleButton = {
   width: "100%",
   height: 58,
-  borderRadius: 18,
-  border: "1px solid #2A2A30",
-  background: "#16161B",
-  color: "white",
+  borderRadius: 16,
+  border: "1px solid var(--border)",
+  background: "var(--field-glass)",
+  color: "var(--text)",
   cursor: "pointer",
 };
 
 const divider = {
   flex: 1,
   height: 1,
-  background: "#2A2A30",
+  background: "var(--border)",
 };

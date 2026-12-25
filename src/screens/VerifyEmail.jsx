@@ -1,14 +1,18 @@
 import { motion } from "framer-motion";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { sessionRoute } from "../services/session";
 import { auth } from "../firebase/config";
 import { sendEmailVerification } from "firebase/auth";
 
 export default function VerifyEmail() {
   const navigate = useNavigate();
+  const { state } = useLocation();
 
   const handleResend = async () => {
     try {
-      if (auth.currentUser) {
+      await auth.authStateReady();
+      if (!auth.currentUser) return navigate("/login");
+      {
         await sendEmailVerification(auth.currentUser);
         alert("Verification email sent again.");
       }
@@ -19,10 +23,13 @@ export default function VerifyEmail() {
 
   const checkVerification = async () => {
     try {
+      await auth.authStateReady();
+      if (!auth.currentUser) return navigate("/login");
       await auth.currentUser.reload();
 
       if (auth.currentUser.emailVerified) {
-        navigate("/home");
+        await auth.currentUser.getIdToken(true);
+        navigate(await sessionRoute(state?.profileSession), { replace: true, state });
       } else {
         alert("Your email hasn't been verified yet.");
       }
@@ -36,8 +43,9 @@ export default function VerifyEmail() {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       style={{
-        minHeight: "100vh",
-        background: "#09090B",
+        minHeight: "100dvh",
+        background: "var(--background)",
+        color: "var(--text)",
         display: "flex",
         justifyContent: "center",
         alignItems: "center",
@@ -52,17 +60,26 @@ export default function VerifyEmail() {
         }}
       >
         <div
+          aria-hidden="true"
           style={{
-            fontSize: 70,
-            marginBottom: 30,
+            width: 56,
+            height: 56,
+            margin: "0 auto 24px",
+            border: "1px solid var(--border-strong)",
+            borderRadius: 12,
+            color: "var(--primary)",
+            display: "grid",
+            placeItems: "center",
+            fontSize: 24,
+            fontWeight: 700,
           }}
         >
-          📧
+          @
         </div>
 
         <h1
           style={{
-            color: "white",
+            color: "var(--text)",
             marginBottom: 12,
           }}
         >
@@ -71,7 +88,7 @@ export default function VerifyEmail() {
 
         <p
           style={{
-            color: "#8A8A93",
+            color: "var(--text-secondary)",
             lineHeight: 1.6,
             marginBottom: 40,
           }}
@@ -101,12 +118,12 @@ export default function VerifyEmail() {
 
 const primaryButton = {
   width: "100%",
-  height: 58,
+  height: 54,
   marginTop: 18,
   border: "none",
-  borderRadius: 18,
-  background: "linear-gradient(135deg,#00E7C1,#00C9A7)",
-  color: "#09090B",
+  borderRadius: 10,
+  background: "var(--primary)",
+  color: "var(--on-primary)",
   fontWeight: 700,
   cursor: "pointer",
   fontSize: 16,
@@ -114,11 +131,11 @@ const primaryButton = {
 
 const secondaryButton = {
   width: "100%",
-  height: 58,
-  border: "1px solid #2A2A30",
-  borderRadius: 18,
-  background: "#16161B",
-  color: "white",
+  height: 54,
+  border: "1px solid var(--border)",
+  borderRadius: 10,
+  background: "var(--surface-raised)",
+  color: "var(--text)",
   cursor: "pointer",
   fontSize: 16,
 };

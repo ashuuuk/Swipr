@@ -1,0 +1,38 @@
+.page { width:min(100%,1200px);margin:auto; }
+.page header { display: flex; align-items: center; gap: 10px; font-size: 30px; font-weight: 850; letter-spacing: -.06em; }
+.page main { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 6%; min-height:calc(100svh - 130px);padding:24px 0; }
+.page h1 { font-size: clamp(48px, 6.7vw, 85px); line-height: .96; letter-spacing: -.045em; font-weight: 850; }
+.page em { font-family: Georgia, serif; color: var(--primary); font-size: 1.15em; }
+.page p { margin: 28px 0 34px; max-width: 380px; font-size: clamp(17px, 1.6vw, 21px); line-height: 1.48; color: var(--text-secondary); }
+.actions { display: grid; gap: 12px; max-width: 380px; text-align: center; }
+.actions > a, .actions button { display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 40px; min-height: 55px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.actions > a { background: var(--primary); color: var(--on-primary); text-decoration: none; }
+.actions button,.actions .login { background: var(--field-glass); border: 1px solid var(--border-strong); color: var(--text); }
+.actions > :is(a,button):hover { filter: brightness(.94); }
+.actions span { margin-top: 10px; font-size: 14px; color: var(--text-secondary); }
+.actions span a { font-weight: 700; color: var(--text); text-underline-offset: 4px; }
+.print { width: 100%; border-radius: 32px; box-shadow: var(--shadow); }
+@media (max-width: 720px) {
+  .page { max-width: 440px; padding: 18px 0; }
+  .page main { display: flex; flex-direction: column-reverse; gap: 24px; padding: 26px 0; justify-content: center; text-align: center; }
+  .print { width: 100%; height: clamp(130px, 24svh, 240px); background: #ff5024; border-radius: 22px; }
+  .page p { margin: 18px auto 24px; }
+  .actions { margin: auto; }
+}
+.brand { width: clamp(112px, 12vw, 146px); }
+
+ 
+.entry {display:block;padding:clamp(18px,3vw,38px)}
+.page section {width:100%;max-width:500px}
+.page header {width:fit-content;background:var(--panel-glass);border:1px solid var(--border);padding:9px 16px;border-radius:20px;backdrop-filter:var(--panel-blur)}
+:global([data-swipr-app]) .print {display:none}
+:global([data-swipr-app]) .page main {grid-template-columns:minmax(340px,500px) 1fr}
+.actions .login {border:1px solid var(--border-strong);color:var(--text)}
+@media(max-width:720px){
+  .page {padding:0}
+  .page main {padding:18px 0;gap:16px}
+  .print {height:clamp(110px,18svh,165px)}
+  .page h1 {font-size:clamp(46px,12vw,64px)}
+  .page p {font-size:16px}
+  .actions > a,.actions button {min-height:49px}
+}

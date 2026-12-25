@@ -1,9 +1,12 @@
+import { PolicyLinks, Agreement } from "../components/Policies";
+import { isIOSApp } from "../services/iphone";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { FaArrowLeft, FaEye, FaEyeSlash } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
-import { signUp } from "../services/authService";
+import { signUp, signInWithGoogle, logout } from "../services/authservice";
+import { profileSession, sessionRoute } from "../services/session";
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -17,6 +20,31 @@ export default function Signup() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loading, setLoading] = useState(false);
 
+  function existingAccount(address) {
+    navigate("/login", { replace: true, state: { existingEmail: address } });
+  }
+
+  async function handleGoogle() {
+    if (!document.getElementById("agreement").reportValidity()) return;
+    setLoading(true);
+    try {
+      const {user, isNew} = await signInWithGoogle();
+      if (!isNew) {
+        await logout();
+        return existingAccount(user.email);
+      }
+      const setup = profileSession(user);
+      navigate(await sessionRoute(setup), { replace: true, state: { profileSession: setup } });
+    } catch (error) {
+      if (["auth/email-already-in-use", "auth/account-exists-with-different-credential"].includes(error.code)) {
+        return existingAccount(error.customData?.email || email.trim());
+      }
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const handleSignup = async () => {
     if (!fullName.trim()) {
       alert("Please enter your full name.");
@@ -28,8 +56,8 @@ export default function Signup() {
       return;
     }
 
-    if (password.length < 6) {
-      alert("Password must be at least 6 characters.");
+    if (password.length < 15) {
+      alert("Password must be at least 15 characters.");
       return;
     }
 
@@ -41,14 +69,17 @@ export default function Signup() {
     try {
       setLoading(true);
 
-      await signUp(email, password);
+      const user = await signUp(email.trim(), password, fullName.trim());
 
       alert(
         "Verification email sent! Please check your inbox before logging in."
       );
 
-      navigate("/verify-email");
+      navigate("/verify-email", { state: { profileSession: profileSession(user) } });
     } catch (error) {
+      if (["auth/email-already-in-use", "auth/account-exists-with-different-credential"].includes(error.code)) {
+        return existingAccount(error.customData?.email || email.trim());
+      }
       alert(error.message);
     } finally {
       setLoading(false);
@@ -56,32 +87,21 @@ export default function Signup() {
   };
 
   return (
-    <motion.div
+    <motion.div className="accountScreen"
       initial={{ opacity: 0, x: 25 }}
       animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.4 }}
-      style={{
-        minHeight: "100vh",
-        background: "#09090B",
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 24,
-      }}
     >
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 390,
-        }}
-      >
+      <div className="accountPanel">
         {/* Back */}
         <button
           onClick={() => navigate("/")}
+          aria-label="Go back"
+          type="button"
           style={{
             background: "transparent",
             border: "none",
-            color: "white",
+            color: "var(--text-secondary)",
             fontSize: 22,
             cursor: "pointer",
             marginBottom: 30,
@@ -92,7 +112,7 @@ export default function Signup() {
 
         <h1
           style={{
-            color: "white",
+            color: "var(--text)",
             fontSize: 34,
             marginBottom: 8,
           }}
@@ -102,34 +122,34 @@ export default function Signup() {
 
         <p
           style={{
-            color: "#8A8A93",
+            color: "var(--text-secondary)",
             marginBottom: 35,
           }}
         >
           Join Swipr and start building your circle.
         </p>
 
-        {/* Full Name */}
+        <form onSubmit={event=>{event.preventDefault();handleSignup();}}>
+        <label className="accountLabel" htmlFor="signup-full-name">Full Name</label>
         <input
-          placeholder="Full Name"
+          required autoComplete="name" id="signup-full-name" aria-label="Full Name" placeholder="Full Name"
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
-          style={inputStyle}
+          className="accountInput"
         />
 
         {/* Email */}
+        <label className="accountLabel" htmlFor="signup-email">Email</label>
         <input
-          placeholder="Email"
+          required autoComplete="email" id="signup-email" aria-label="Email" placeholder="Email"
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          style={{
-            ...inputStyle,
-            marginTop: 18,
-          }}
+          className="accountInput"
         />
 
         {/* Password */}
+        <label className="accountLabel" htmlFor="signup-password">Password (15 characters minimum)</label>
         <div
           style={{
             position: "relative",
@@ -137,16 +157,16 @@ export default function Signup() {
           }}
         >
           <input
-            placeholder="Password"
-            type={showPassword ? "text" : "password"}
+            id="signup-password" placeholder="Password"
+            required minLength={15} autoComplete="new-password" type={showPassword ? "text" : "password"}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            style={inputStyle}
+            className="accountInput"
           />
 
           <button
             type="button"
-            onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)}
             style={eyeStyle}
           >
             {showPassword ? <FaEyeSlash /> : <FaEye />}
@@ -154,6 +174,7 @@ export default function Signup() {
         </div>
 
         {/* Confirm Password */}
+        <label className="accountLabel" htmlFor="signup-confirm-password">Confirm Password</label>
         <div
           style={{
             position: "relative",
@@ -161,41 +182,26 @@ export default function Signup() {
           }}
         >
           <input
-            placeholder="Confirm Password"
-            type={showConfirm ? "text" : "password"}
+            id="signup-confirm-password" aria-label="Confirm Password" placeholder="Confirm Password"
+            required minLength={15} autoComplete="new-password" type={showConfirm ? "text" : "password"}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            style={inputStyle}
+            className="accountInput"
           />
 
           <button
             type="button"
-            onClick={() => setShowConfirm(!showConfirm)}
+            aria-label={showConfirm ? "Hide password confirmation" : "Show password confirmation"} onClick={() => setShowConfirm(!showConfirm)}
             style={eyeStyle}
           >
             {showConfirm ? <FaEyeSlash /> : <FaEye />}
           </button>
         </div>
 
-        {/* Terms */}
-        <label
-          style={{
-            display: "flex",
-            gap: 10,
-            color: "#8A8A93",
-            fontSize: 14,
-            marginTop: 24,
-            cursor: "pointer",
-            alignItems: "center",
-          }}
-        >
-          <input type="checkbox" />
-          I agree to the Terms & Privacy Policy
-        </label>
-
-        {/* Create Account */}
+        <Agreement/>
+{/* Create Account */}
         <motion.button
-          onClick={handleSignup}
+          disabled={loading} type="submit"
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
           style={createButton}
@@ -203,6 +209,8 @@ export default function Signup() {
           {loading ? "Creating Account..." : "Create Account"}
         </motion.button>
 
+        </form>
+        {!isIOSApp && <>
         {/* Divider */}
         <div
           style={{
@@ -215,7 +223,7 @@ export default function Signup() {
 
           <span
             style={{
-              color: "#6C6C75",
+              color: "var(--text-secondary)",
               margin: "0 15px",
             }}
           >
@@ -229,7 +237,7 @@ export default function Signup() {
         <motion.button
           whileHover={{ scale: 1.02 }}
           whileTap={{ scale: 0.98 }}
-          style={googleButton}
+          disabled={loading} onClick={handleGoogle} style={googleButton}
         >
           <div
             style={{
@@ -244,9 +252,10 @@ export default function Signup() {
           </div>
         </motion.button>
 
+        </>}
         <p
           style={{
-            color: "#8A8A93",
+            color: "var(--text-secondary)",
             textAlign: "center",
             marginTop: 35,
           }}
@@ -259,7 +268,7 @@ export default function Signup() {
           style={{
             background: "transparent",
             border: "none",
-            color: "#00E7C1",
+            color: "var(--primary)",
             fontWeight: 600,
             fontSize: 17,
             cursor: "pointer",
@@ -269,23 +278,13 @@ export default function Signup() {
         >
           Log In
         </button>
+        <PolicyLinks/>
       </div>
     </motion.div>
   );
 }
 
-const inputStyle = {
-  width: "100%",
-  height: 58,
-  borderRadius: 18,
-  border: "1px solid #2A2A30",
-  background: "#16161B",
-  color: "white",
-  padding: "0 20px",
-  fontSize: 16,
-  outline: "none",
-  boxSizing: "border-box",
-};
+
 
 const eyeStyle = {
   position: "absolute",
@@ -293,7 +292,7 @@ const eyeStyle = {
   top: 18,
   background: "transparent",
   border: "none",
-  color: "#8A8A93",
+  color: "var(--text-secondary)",
   cursor: "pointer",
 };
 
@@ -301,10 +300,10 @@ const createButton = {
   width: "100%",
   height: 58,
   border: "none",
-  borderRadius: 18,
+  borderRadius: 16,
   marginTop: 30,
-  background: "linear-gradient(135deg,#00E7C1,#00C9A7)",
-  color: "#09090B",
+  background: "var(--primary)",
+  color: "var(--on-primary)",
   fontWeight: 700,
   fontSize: 17,
   cursor: "pointer",
@@ -313,15 +312,15 @@ const createButton = {
 const googleButton = {
   width: "100%",
   height: 58,
-  borderRadius: 18,
-  border: "1px solid #2A2A30",
-  background: "#16161B",
-  color: "white",
+  borderRadius: 16,
+  border: "1px solid var(--border)",
+  background: "var(--field-glass)",
+  color: "var(--text)",
   cursor: "pointer",
 };
 
 const divider = {
   flex: 1,
   height: 1,
-  background: "#2A2A30",
+  background: "var(--border)",
 };
