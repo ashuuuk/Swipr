@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.swipr35069.app",
+      "sha256_cert_fingerprints": [
+        "52:C8:1D:17:F1:4C:2F:BC:2F:6D:11:AB:BE:D2:1D:86:A0:71:0B:82:CF:35:53:07:89:FE:3D:10:F4:FE:3C:F3"
+      ]
+    }
+  }
+]
