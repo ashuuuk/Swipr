@@ -1,0 +1,20 @@
+button.name.name {display:inline;color:inherit;background:none;padding:0;margin:0;border:0;border-radius:3px;text-align:left;font:inherit;font-weight:700;text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px;cursor:pointer;overflow-wrap:anywhere}
+button.name:hover {text-decoration-color:var(--primary)}
+body:has(.sheet[open]) {overflow:hidden}
+.sheet {width:min(94vw,530px);max-height:88dvh;margin:auto;padding:0;border:1px solid var(--border);border-radius:26px;overscroll-behavior:contain;background:var(--surface-raised);color:var(--text);box-shadow:var(--shadow)}
+.sheet::backdrop {background:#140f0a66;backdrop-filter:blur(6px)}
+.content {padding:clamp(22px,5vw,34px);background:radial-gradient(ellipse 80% 230px at 90% 0,var(--primary-soft),transparent);overflow-wrap:anywhere}
+.close,.initials {display:grid;place-items:center;border-radius:50%;width:40px;height:40px}
+.close {float:right;position:sticky;top:12px;border:1px solid var(--border);background:var(--surface-raised);color:inherit;cursor:pointer}
+.initials {background:var(--primary);color:var(--on-primary);width:64px;height:64px;font-size:22px;font-weight:750}
+.sheet h2 {margin:14px 0 4px;font-size:30px;letter-spacing:-.04em}
+.sheet h3 {margin:24px 0 12px;font-size:17px}
+.sheet p {margin:14px 0;white-space:pre-wrap;line-height:1.55}
+.sheet small {color:var(--text-secondary);font-size:14px;font-weight:500}
+.links,.tags {display:flex;flex-wrap:wrap;gap:8px}
+.links a,.tags span {display:inline-flex;align-items:center;gap:7px;border-radius:24px;background:var(--surface-muted);color:inherit;font-size:14px;padding:8px 12px;text-decoration:none}
+.links a {border:1px solid var(--border);font-weight:650;background:var(--surface-raised)}
+.links a:hover {border-color:var(--primary)}
+.project {padding:14px 0;border-top:1px solid var(--border)}
+.project summary {cursor:pointer;font-weight:700}
+.project small {display:block;margin:5px 0 0 18px}
